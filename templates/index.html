@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="az">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Named Entity Recognition</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5" />
+</head>
+
+<body>
+  <main class="sheet">
+    <header class="hero">
+      <div class="masthead">
+        <p class="kicker">Süni intellekt dərsi · iş vərəqi</p>
+        <button type="button" class="text-btn" id="fullscreen" hidden>Tam ekran</button>
+      </div>
+      <h1>Named Entity Recognition</h1>
+      <p class="lead">Azərbaycan dilində mətndə şəxs, təşkilat, yer və digər adlı varlıqları tapın.</p>
+      <nav aria-label="İş vərəqinin bölmələri">
+        <button data-mode="analysis" aria-pressed="true">Analiz</button>
+        <button data-mode="quiz" aria-pressed="false">Özünü sına</button>
+        <button data-mode="experiment" aria-pressed="false">Eksperiment</button>
+        <button data-mode="mask" aria-pressed="false">Anonimləşdir</button>
+      </nav>
+    </header>
+
+    <section id="experiment" hidden>
+      <h2>Regex və süni intellekt</h2>
+      <p>Regex tarix, məbləğ və faizləri qaydalarla axtarır. Model isə kontekstdən də istifadə edə bilir.</p>
+      <div class="example-list">
+        <button class="chip" id="test-choice" aria-pressed="true">Test mətni</button>
+        <button class="chip" id="custom-choice" aria-pressed="false">Öz mətnim</button>
+      </div>
+      <div id="reference">
+        <h3>Əl ilə etiketlənmiş cavablar</h3>
+        <p>“Araz” ilk iki cümlədə niyə fərqli etiket alıb?</p>
+        <div class="highlighted" id="gold-text"></div>
+        <details>
+          <summary>Qiymət necə hesablanır?</summary>
+          <p>Yalnız başlanğıc, son və etiket üst-üstə düşəndə cavab doğrudur (TP).
+            Artıq nəticə FP, buraxılan varlıq FN sayılır. Fərqli etiket həm FP, həm də FN verir.</p>
+          <p>Precision = TP / (TP + FP) · Recall = TP / (TP + FN) · F1 = 2TP / (2TP + FP + FN).
+            Məxrəc sıfırdırsa, “—” göstərilir.</p>
+          <p>Bu kiçik dərs nümunəsinin nəticəsi modelin bütün Azərbaycan dili üzrə dəqiqliyi deyil.</p>
+        </details>
+      </div>
+      <p id="custom-note" hidden>Şəxsi mətn üçün yoxlanmış cavablar olmadığına görə faiz hesablanmır.</p>
+    </section>
+
+    <section id="editor">
+      <p id="quiz-help" hidden>Mətn sahəsində sözü və ya ifadəni seçin, sonra uyğun etiketə basın. Bütün seçimləri
+        bitirdikdən sonra modellə müqayisə edin.</p>
+      <p id="privacy" hidden><strong>Real məxfi məlumat daxil etməyin.</strong> AI ilə analiz zamanı orijinal mətn
+        OpenAI-yə göndərilir. Sorğusuz gizlətmək üçün əvvəlcə “Özünü sına” bölməsində ifadələri işarələyin.
+        Paylaşmazdan əvvəl nəticəni yoxlayın.</p>
+      <div class="examples">
+        <p class="examples-label">Hazır nümunə seçin</p>
+        <div class="example-list">
+          {% for example in examples %}
+          <button type="button" class="chip" data-example="{{ example.id }}" aria-pressed="false">
+            {{ example.title }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="line">
+        <label for="source-text">Mətn</label>
+        <small id="counter">0 / 4000</small>
+      </div>
+      <textarea id="source-text" rows="5" aria-describedby="counter"
+        placeholder="Buraya mətn yazın və ya yuxarıdan nümunə seçin…"></textarea>
+      <div id="quiz" hidden>
+        <div id="palette" class="legend" aria-label="Seçimə etiket verin"></div>
+        <div class="line">
+          <h3 id="annotation-count"></h3>
+          <button class="text-btn" id="undo">Geri al</button>
+        </div>
+        <div id="annotations" class="highlighted"></div>
+        <small id="remove-tip" hidden>İşarəni silmək üçün rəngli ifadəyə basın.</small>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button type="button" id="analyze-btn">Entity-ləri tap</button>
+      <button type="button" id="clear-btn" class="ghost">Təmizlə</button>
+      <button type="button" id="saved" class="text-btn" hidden>Saxlanmış nəticə</button>
+      <button type="button" id="local-mask" class="text-btn" hidden>Öz işarələrimlə gizlət</button>
+    </div>
+    <p id="message" class="message" role="alert" hidden></p>
+
+    <section class="block" id="result-panel" aria-labelledby="result-title" hidden>
+      <div class="line">
+        <h2 id="result-title">Nəticə</h2>
+        <button type="button" id="copy" class="text-btn" hidden>Kopyala</button>
+      </div>
+      <p id="summary" role="status"></p>
+      <div id="legend" class="legend" hidden></div>
+      <div id="highlighted" class="highlighted" hidden></div>
+      <div id="comparison" hidden></div>
+      <div class="table-wrap" id="listing" hidden>
+        <table>
+          <thead>
+            <tr id="headings"></tr>
+          </thead>
+          <tbody id="entity-rows"></tbody>
+        </table>
+        <small>İndekslər 0-dan başlayır. Son indeks ifadəyə daxil deyil.</small>
+      </div>
+      <details id="suffixes" hidden>
+        <summary>Şəkilçi adın bir hissəsidirmi?</summary>
+        <p>Bakıda → <strong>Bakı</strong> + da · SOCAR-ın → <strong>SOCAR</strong> + ın.
+          Bunlar dil nümunələridir. Model şəkilçini də seçə bilər; cədvəldə onun seçdiyi sərhədləri görürsünüz.</p>
+      </details>
+    </section>
+    <footer>
+      <span id="key-status" class="status {{ 'ok' if has_api_key else 'warn' }}">
+        {{ 'Açar var' if has_api_key else 'Açar yoxdur' }} · {{ model }}
+      </span>
+      <span>AI analizi üçün mətn OpenAI-yə göndərilir.</span>
+    </footer>
+  </main>
+
+  <script id="ner-bootstrap" type="application/json">{{ {"examples": examples, "labels": labels} | tojson }}</script>
+  <script type="module" src="{{ url_for('static', filename='app.js') }}?v=5"></script>
+</body>
+
+</html>
